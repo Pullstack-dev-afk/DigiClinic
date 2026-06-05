@@ -24,9 +24,20 @@ A global clinic booking platform (similar to Booking.com but for clinics). Clien
 - Expo Router (file-based), react-native-safe-area-context, @expo/vector-icons
 - SecureStore-backed token storage via `@/src/utils/storage`
 
-## App Store readiness
-- Clients are never charged in-app, so Apple/Google in-app purchase rules do not apply to the $25/mo clinic fee (external B2B payment is allowed).
-- Production deployment will require: privacy policy URL, support URL, app icon set, store screenshots, age rating, and (recommended) push notifications (Emergent-managed) for appointment status — to be added on user request.
+## Subscription paywall (HARD ENFORCED)
+- Backend: any clinic mutation endpoint (PATCH /clinic/me, POST/DELETE /clinic/services, POST /messages from clinic, PATCH /appointments from clinic) returns HTTP 402 when `subscription_status === 'expired'`.
+- Frontend: `<PaywallGate />` is mounted at the root of the `(clinic)` tab layout. When status flips to expired, a non-dismissable Modal blocks every clinic screen with:
+  - "Pay with PayPal" button → opens `EXPO_PUBLIC_PAYPAL_URL` (paypal.me/orlko/25)
+  - "I have paid · Unlock now" button → calls POST /api/clinic/subscription/confirm which extends `paid_until` by 30 days and dismisses the modal.
+- Status polls every 30s; client-role users are never blocked.
+- Dev helper POST /api/dev/expire-trial flips a clinic to expired (gated by DEV_ENDPOINTS_ENABLED env flag; set to false in production).
+
+## Production readiness
+- app.json: bundle id `app.clinicbook.mobile`, iOS usage descriptions for location/photos/camera, Android permissions, adaptive icon background, splash screen.
+- JWT secret in backend/.env (rotate on deploy).
+- PayPal URL configurable via `EXPO_PUBLIC_PAYPAL_URL`.
+- Batched MongoDB lookups in appointment enrichment (no N+1).
+- Indexes on users.email (unique), clinics.user_id, services.clinic_id, appointments.client_id+clinic_id, messages.conversation_id.
 
 ## Known limitations (intentional for MVP)
 - Real-time chat is implemented via 3s polling (not WebSockets) for Expo Go compatibility.

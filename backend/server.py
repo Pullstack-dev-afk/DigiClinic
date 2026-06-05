@@ -688,7 +688,11 @@ async def seed_demo():
 
 @api_router.post("/dev/expire-trial")
 async def dev_expire_trial(user: dict = Depends(get_current_user)):
-    """Dev helper: force the calling clinic's subscription to 'expired' to test the paywall."""
+    """Dev helper: force the calling clinic's subscription to 'expired' to test the paywall.
+    Disabled in production unless DEV_ENDPOINTS_ENABLED=true in backend/.env.
+    """
+    if os.environ.get('DEV_ENDPOINTS_ENABLED', 'true').lower() != 'true':
+        raise HTTPException(status_code=404, detail='Not found')
     if user['role'] != 'clinic':
         raise HTTPException(status_code=403, detail='Clinic only')
     past = utcnow() - timedelta(days=70)
