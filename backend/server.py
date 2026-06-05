@@ -467,6 +467,26 @@ async def _enrich_appt(appt: dict) -> dict:
     return appt
 
 
+async def _enrich_appts_bulk(docs: list) -> list:
+    if not docs:
+        return docs
+    clinic_ids = list({d['clinic_id'] for d in docs})
+    client_ids = list({d['client_id'] for d in docs})
+    service_ids = list({d['service_id'] for d in docs})
+    clinics = {c['id']: c async for c in db.clinics.find({'id': {'$in': clinic_ids}}, {'_id': 0, 'id': 1, 'name': 1})}
+    clients = {u['id']: u async for u in db.users.find({'id': {'$in': client_ids}}, {'_id': 0, 'id': 1, 'name': 1})}
+    services = {s['id']: s async for s in db.services.find({'id': {'$in': service_ids}}, {'_id': 0, 'id': 1, 'name': 1, 'price': 1})}
+    for d in docs:
+        c = clinics.get(d['clinic_id'])
+        u = clients.get(d['client_id'])
+        s = services.get(d['service_id'])
+        d['clinic_name'] = c['name'] if c else 'Clinic'
+        d['client_name'] = u['name'] if u else 'Client'
+        d['service_name'] = s['name'] if s else 'Service'
+        d['price'] = s['price'] if s else 0.0
+    return docs
+
+
 @api_router.post("/appointments", response_model=AppointmentOut)
 async def create_appointment(data: AppointmentIn, user: dict = Depends(require_role('client'))):
     svc = await db.services.find_one({'id': data.service_id})
@@ -496,7 +516,7 @@ async def my_appointments(user: dict = Depends(get_current_user)):
         if not clinic:
             return []
         docs = await db.appointments.find({'clinic_id': clinic['id']}, {'_id': 0}).sort('scheduled_at', -1).to_list(500)
-    return [await _enrich_appt(d) for d in docs]
+    return await _enrich_appts_bulk(docs)
 
 
 @api_router.patch("/appointments/{appt_id}", response_model=AppointmentOut)

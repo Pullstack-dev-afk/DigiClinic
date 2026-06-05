@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { api } from '@/src/api';
 import { colors, radii, spacing } from '@/src/theme';
 
-const PAYPAL_URL = 'https://www.paypal.me/orlko/25';
+const PAYPAL_URL = process.env.EXPO_PUBLIC_PAYPAL_URL || 'https://www.paypal.me/orlko/25';
 
 interface Props {
   /** Refresh trigger - increment to refetch status. */
