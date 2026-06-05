@@ -353,7 +353,7 @@ async def list_clinics(q: Optional[str] = None, specialty: Optional[str] = None,
     if city:
         filt['city'] = {'$regex': city, '$options': 'i'}
 
-    docs = await db.clinics.find(filt, {'_id': 0}).to_list(500)
+    docs = await db.clinics.find(filt, {'_id': 0}).to_list(max(limit * 4, 50))
     for d in docs:
         d['subscription_status'] = compute_sub_status(d)
     # Only show active or trial clinics to clients
